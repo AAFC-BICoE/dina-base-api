@@ -121,7 +121,6 @@
     <dependency>
       <groupId>org.xmlunit</groupId>
       <artifactId>xmlunit-core</artifactId>
-      <version>${xml-unit.version}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
