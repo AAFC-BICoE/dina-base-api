@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Base library for [DINA](https://www.dina-project.net) APIs, built on Spring Boot (Java 25 per `pom.xml`, Maven multi-module, Lombok).
+Base library for [DINA](https://www.dina-project.net) APIs, built on Spring Boot 4.1.x (Java 25 per `pom.xml`, Maven multi-module, Lombok). The Spring Boot version is inherited from the root parent POM, which manages most dependency versions.
 
 ## Modules
 
@@ -13,6 +13,7 @@ Base library for [DINA](https://www.dina-project.net) APIs, built on Spring Boot
 ## Build and test
 
 - Compile everything: `mvn -o test-compile` (use `-pl <module> -am` for one module plus its siblings; sibling SNAPSHOT artifacts are not otherwise resolvable)
+- If an offline build fails to resolve a plugin or artifact, run the command once online (without `-o`) to populate the local Maven repository.
 - Run unit tests with `mvn -o test`; run unit and integration tests with `mvn -o verify`.
 - Unit tests run with surefire (`*Test`); integration tests (`*IT`) run with failsafe.
 - Integration tests that use PostgreSQL, RabbitMQ, or Elasticsearch Testcontainers require Docker and may be slower or environment-dependent.
@@ -26,7 +27,8 @@ Base library for [DINA](https://www.dina-project.net) APIs, built on Spring Boot
 - Test-only helper classes that are used by a single test belong as nested classes in that test, not as separate files.
 - Use Lombok (`@Data`, `@Builder`) for simple models; see `lombok.config`.
 - Update `docs/*.adoc` when changing documented behavior.
-- Generate the AsciiDoc site with `mvn clean compile`; output is written to `target/generated-docs`.
+- Generate the AsciiDoc site with `mvn clean compile`; output is written to `target/generated-docs` (entry point `index.html`). Asciidoctor is configured in the root `pom.xml`.
+- The root `pom.xml` explicitly overrides some Boot-managed versions (e.g. Groovy, json-path). Review these overrides when upgrading Spring Boot, as they can shadow newer managed versions.
 - Do not manually edit generated files or build output under `target/`.
 - UUIDs must be real, generated values. Never hand-write or invent one (e.g. `00000000-0000-0000-0000-000000000001`); generate it with a UUID generator such as `UUID.randomUUID()`, `uuidgen`, or `python -c "import uuid; print(uuid.uuid4())"` (this is also the accepted way to generate values for Liquibase XML changesets).
 
