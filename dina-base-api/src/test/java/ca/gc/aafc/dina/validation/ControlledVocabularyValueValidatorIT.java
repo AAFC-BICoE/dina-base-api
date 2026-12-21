@@ -167,10 +167,19 @@ public class ControlledVocabularyValueValidatorIT {
 
     Person p = Person.builder().build();
     myControlledTermValueValidator.validate(p, "controlled_term", "Controlled_Term_1");
+    myControlledTermValueValidator.validate(p, controlledVocabularyUuid, "Controlled_Term_1");
 
     // try invalid key
     assertThrows(
       ValidationException.class, () -> myControlledTermValueValidator.validate(p, "controlled_term", "Controlled_Term_Invalid"));
+    assertThrows(
+      ValidationException.class, () -> myControlledTermValueValidator.validate(p, UUID.randomUUID(), "Controlled_Term_1"));
+    UUID invalidVocabularyUuid = UUID.randomUUID();
+    ValidationException invalidUuidException = assertThrows(
+      ValidationException.class, () -> myControlledTermValueValidator.validate(p, invalidVocabularyUuid, "Controlled_Term_1"));
+    assertTrue(invalidUuidException.getMessage().contains(invalidVocabularyUuid.toString()));
+    assertThrows(
+      ValidationException.class, () -> myControlledTermValueValidator.validate(p, (UUID) null, "Controlled_Term_1"));
   }
 
   @Test

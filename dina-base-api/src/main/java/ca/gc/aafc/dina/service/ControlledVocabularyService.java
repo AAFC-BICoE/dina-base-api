@@ -47,6 +47,10 @@ public abstract class ControlledVocabularyService<T extends ControlledVocabulary
     return findOneByProperty(clazz, ControlledVocabulary.KEY_ATTRIBUTE_NAME, key);
   }
 
+  public T findOneByUuid(java.util.UUID uuid) {
+    return findOne(uuid, clazz);
+  }
+
   /**
    * Find a managed attribute by key and another property that is part of the unique constraint.
    * @param key

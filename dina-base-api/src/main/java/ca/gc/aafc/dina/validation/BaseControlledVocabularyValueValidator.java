@@ -32,6 +32,7 @@ public abstract class BaseControlledVocabularyValueValidator<E extends Controlle
   private static final Pattern INTEGER_PATTERN = Pattern.compile("\\d+");
 
   protected static final String CONTROLLED_VOCABULARY_INVALID_KEY = "controlledVocabulary.key.invalid";
+  protected static final String CONTROLLED_VOCABULARY_UUID_NOT_FOUND = "controlledVocabulary.uuid.notFound";
   protected static final String CONTROLLED_VOCABULARY_ITEM_INVALID_KEY = "controlledVocabularyItem.key.invalid";
   protected static final String CONTROLLED_VOCABULARY_INVALID_VALUE = "controlledVocabulary.value.invalid";
 
