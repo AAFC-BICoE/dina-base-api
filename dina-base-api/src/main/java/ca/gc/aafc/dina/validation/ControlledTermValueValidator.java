@@ -54,7 +54,7 @@ public abstract class ControlledTermValueValidator<T extends ControlledVocabular
    * @throws jakarta.validation.ValidationException if no controlled-term vocabulary is found or the item key is invalid
    */
   public <D extends DinaEntity> void validate(D entity, UUID vocabUuid, String vocabItemKey) {
-    validate(entity, vocabUuid == null ? null : vocabService.findOne(vocabUuid, ControlledVocabulary.class),
+    validate(entity, vocabUuid == null ? null : vocabService.findOneByUuid(vocabUuid),
       vocabUuid == null ? null : vocabUuid.toString(), vocabItemKey, CONTROLLED_VOCABULARY_UUID_NOT_FOUND);
   }
 
