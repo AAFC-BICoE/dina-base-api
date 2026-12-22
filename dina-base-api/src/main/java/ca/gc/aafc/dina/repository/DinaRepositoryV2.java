@@ -3,11 +3,14 @@ package ca.gc.aafc.dina.repository;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.info.BuildProperties;
+import org.springframework.context.EnvironmentAware;
+import org.springframework.core.env.Environment;
 import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.hateoas.Link;
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -70,7 +73,7 @@ import lombok.extern.log4j.Log4j2;
 
 @Log4j2
 public class DinaRepositoryV2<D extends JsonApiResource, E extends DinaEntity>
-  implements DinaRepositoryLayer<UUID, D> {
+  implements DinaRepositoryLayer<UUID, D>, EnvironmentAware {
 
   public static final String JSON_API_BULK = "application/vnd.api+json; ext=bulk";
   public static final String INCLUDE_PERMISSION_HEADER_KEY = "include-dina-permission";
@@ -102,6 +105,9 @@ public class DinaRepositoryV2<D extends JsonApiResource, E extends DinaEntity>
 
   protected ObjectMapper objMapper;
   private final DinaFilterArgumentParser filterArgumentParser = new DinaFilterArgumentParser();
+
+  // set by Spring, null when the repository is not a Spring bean
+  private Environment environment;
 
   public DinaRepositoryV2(@NonNull DinaService<E> dinaService,
                           @NonNull DinaAuthorizationService authorizationService,
@@ -156,6 +162,11 @@ public class DinaRepositoryV2<D extends JsonApiResource, E extends DinaEntity>
       .build();
   }
 
+  @Override
+  public void setEnvironment(Environment environment) {
+    this.environment = environment;
+  }
+
   /**
    * Used to provide mapping between {@link ExternalRelationDto} and new JsonApiExternalResource instances.
    * By default, this method will throw IllegalStateException since the supported types are unknown.
@@ -168,6 +179,8 @@ public class DinaRepositoryV2<D extends JsonApiResource, E extends DinaEntity>
 
   /**
    * Override this method to generate link to newly created resource.
+   * Property placeholders from {@code @RequestMapping} (e.g. {@code ${dina.apiPrefix}}) can be left in the link,
+   * they are resolved by {@link #handleCreate}.
    * Example return linkTo(methodOn(PersonRepositoryV2.class).onFindOne(dto.getUuid(), null)
    * import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn
    * @param dto
@@ -324,12 +337,27 @@ public class DinaRepositoryV2<D extends JsonApiResource, E extends DinaEntity>
 
     JsonApiDto<D> jsonApiDto = create(postedDocument, dtoCustomizer);
     JsonApiModelBuilder builder = jsonApiModelAssistant.createJsonApiModelBuilder(jsonApiDto);
-    builder.link(generateLinkToResource(jsonApiDto.getDto()));
+    builder.link(resolveLinkPlaceholders(generateLinkToResource(jsonApiDto.getDto())));
 
     RepresentationModel<?> model = builder.build();
     URI uri = model.getRequiredLink(IanaLinkRelations.SELF).toUri();
 
     return ResponseEntity.created(uri).body(model);
+  }
+
+  /**
+   * Resolves the property placeholders that {@code WebMvcLinkBuilder.linkTo()} leaves in the path of a link.
+   * @param link
+   * @return new link, since {@link Link#withHref} would keep the unresolved template
+   */
+  private Link resolveLinkPlaceholders(Link link) {
+    if (environment == null) {
+      return link;
+    }
+
+    UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromUriString(link.getHref());
+    String path = environment.resolvePlaceholders(uriBuilder.build().getPath());
+    return Link.of(uriBuilder.replacePath(path).build().toUriString(), link.getRel());
   }
 
   /**
