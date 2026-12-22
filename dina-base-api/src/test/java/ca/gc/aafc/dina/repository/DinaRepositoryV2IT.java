@@ -11,7 +11,6 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.hateoas.Link;
-import org.springframework.hateoas.LinkRelation;
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -67,6 +66,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -140,8 +141,9 @@ public class DinaRepositoryV2IT {
 
     String location = response.getResponse().getHeader("Location");
     assertNotNull(location);
-    assertTrue(location.contains("/placeholder/" + DepartmentDto.TYPE_NAME + "/"), location);
-    assertFalse(location.contains("${"));
+    assertTrue(location.startsWith("http://localhost/placeholder/" + DepartmentDto.TYPE_NAME + "/"), location);
+    assertTrue(response.getResponse().getContentAsString().contains("\"" + location + "\""));
+    mockMvc.perform(get(location)).andExpect(status().isOk());
   }
 
   @Test
@@ -673,7 +675,11 @@ public class DinaRepositoryV2IT {
 
       @Override
       protected Link generateLinkToResource(DepartmentDto dto) {
-        return new PlaceholderLink(dto.getUuid());
+        try {
+          return linkTo(methodOn(PlaceholderLinkRepository.class).onFindOne(dto.getUuid(), null)).withSelfRel();
+        } catch (ResourceNotFoundException | ResourceGoneException e) {
+          throw new RuntimeException(e);
+        }
       }
 
       @GetMapping("${test.linkPrefix}/" + DepartmentDto.TYPE_NAME + "/{id}")
@@ -686,21 +692,6 @@ public class DinaRepositoryV2IT {
       @PostMapping("${test.linkPrefix}/" + DepartmentDto.TYPE_NAME)
       ResponseEntity<RepresentationModel<?>> onCreate(@RequestBody JsonApiDocument document) {
         return handleCreate(document, null);
-      }
-
-      private static class PlaceholderLink extends Link {
-
-        private final UUID id;
-
-        PlaceholderLink(UUID id) {
-          super("placeholder", LinkRelation.of("self"));
-          this.id = id;
-        }
-
-        @Override
-        public String getHref() {
-          return "${test.linkPrefix}/" + DepartmentDto.TYPE_NAME + "/" + id;
-        }
       }
     }
   }
