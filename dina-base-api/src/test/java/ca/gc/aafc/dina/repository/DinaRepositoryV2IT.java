@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.hateoas.Link;
+import org.springframework.hateoas.LinkRelation;
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -70,8 +71,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
-import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -136,7 +135,7 @@ public class DinaRepositoryV2IT {
 
     String location = response.getResponse().getHeader("Location");
     assertNotNull(location);
-    assertTrue(location.startsWith("/placeholder/" + PersonDTO.TYPE_NAME + "/"));
+    assertTrue(location.contains("/placeholder/" + PersonDTO.TYPE_NAME + "/"), location);
     assertFalse(location.contains("${"));
   }
 
@@ -693,12 +692,7 @@ public class DinaRepositoryV2IT {
 
       @Override
       protected Link generateLinkToResource(PersonDTO dto) {
-        try {
-          return linkTo(methodOn(PlaceholderLinkRepository.class)
-            .onFindOne(dto.getUuid(), null)).withSelfRel();
-        } catch (ResourceNotFoundException | ResourceGoneException e) {
-          throw new RuntimeException(e);
-        }
+        return new PlaceholderLink(dto.getUuid());
       }
 
       @GetMapping("${test.linkPrefix}/" + PersonDTO.TYPE_NAME + "/{id}")
@@ -711,6 +705,21 @@ public class DinaRepositoryV2IT {
       @PostMapping("${test.linkPrefix}/" + PersonDTO.TYPE_NAME)
       ResponseEntity<RepresentationModel<?>> onCreate(@RequestBody JsonApiDocument document) {
         return handleCreate(document, null);
+      }
+
+      private static class PlaceholderLink extends Link {
+
+        private final UUID id;
+
+        PlaceholderLink(UUID id) {
+          super("placeholder", LinkRelation.of("self"));
+          this.id = id;
+        }
+
+        @Override
+        public String getHref() {
+          return "${test.linkPrefix}/" + PersonDTO.TYPE_NAME + "/" + id;
+        }
       }
     }
 

@@ -11,6 +11,7 @@ import lombok.NonNull;
 
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.hateoas.Link;
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.http.ResponseEntity;
@@ -121,6 +122,7 @@ public class PersonTestConfig {
 
   @RestController
   @RequestMapping(produces = JSON_API_VALUE)
+  @Primary
   static class PersonDinaTestRepositoryV2 extends DinaRepositoryV2<PersonDTO, Person> {
     public PersonDinaTestRepositoryV2(
       DinaService<Person> dinaService,
