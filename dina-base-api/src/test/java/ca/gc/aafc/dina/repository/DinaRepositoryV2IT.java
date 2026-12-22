@@ -88,7 +88,8 @@ import jakarta.transaction.Transactional;
 import lombok.NonNull;
 
 @Transactional
-@SpringBootTest(classes = {TestDinaBaseApp.class, DinaRepositoryV2IT.RepoV2TestConfig.class},
+@SpringBootTest(classes = {TestDinaBaseApp.class, DinaRepositoryV2IT.RepoV2TestConfig.class,
+  DinaRepositoryV2IT.PlaceholderLinkTestConfig.class},
   properties = {"dina.auditing.enabled = true", "test.linkPrefix = /placeholder"})
 @ContextConfiguration(initializers = { PostgresTestContainerInitializer.class })
 @Import(PersonTestConfig.class)
@@ -657,39 +658,15 @@ public class DinaRepositoryV2IT {
   }
 
   @TestConfiguration
-  public static class RepoV2TestConfig {
-
-    public static final String PATH = PersonDTO.TYPE_NAME + "v2";
-    public static final String EXPENSIVE_VALUE_TO_COMPUTE = "$$$$";
-    public static final String AUGMENTED_DATA_VALUE = "VR Augmented";
-
-    @Bean
-    public JsonApiConfiguration jsonApiConfiguration() {
-      return new JsonApiConfiguration()
-        .withPluralizedTypeRendered(false)
-        .withPageMetaAutomaticallyCreated(false);
-    }
-
-    @Service
-    public static class DinaDepartmentService extends DefaultDinaService<Department> {
-
-      public DinaDepartmentService(@NonNull BaseDAO baseDAO, SmartValidator sv) {
-        super(baseDAO, sv);
-      }
-
-      @Override
-      protected void preCreate(Department entity) {
-        entity.setUuid(UUID.randomUUID());
-      }
-    }
+  static class PlaceholderLinkTestConfig {
 
     @RestController
     static class PlaceholderLinkRepository extends DinaRepositoryV2<DepartmentDto, Department> {
 
-      PlaceholderLinkRepository(DinaDepartmentService dinaService,
-                                 BuildProperties buildProperties,
-                                 Optional<AuditService> auditService,
-                                 ObjectMapper objMapper) {
+      PlaceholderLinkRepository(RepoV2TestConfig.DinaDepartmentService dinaService,
+                                BuildProperties buildProperties,
+                                Optional<AuditService> auditService,
+                                ObjectMapper objMapper) {
         super(dinaService, new AllowAllAuthorizationService(), auditService,
           DepartmentMapper.INSTANCE, DepartmentDto.class, Department.class, buildProperties, objMapper);
       }
@@ -724,6 +701,34 @@ public class DinaRepositoryV2IT {
         public String getHref() {
           return "${test.linkPrefix}/" + DepartmentDto.TYPE_NAME + "/" + id;
         }
+      }
+    }
+  }
+
+  @TestConfiguration
+  public static class RepoV2TestConfig {
+
+    public static final String PATH = PersonDTO.TYPE_NAME + "v2";
+    public static final String EXPENSIVE_VALUE_TO_COMPUTE = "$$$$";
+    public static final String AUGMENTED_DATA_VALUE = "VR Augmented";
+
+    @Bean
+    public JsonApiConfiguration jsonApiConfiguration() {
+      return new JsonApiConfiguration()
+        .withPluralizedTypeRendered(false)
+        .withPageMetaAutomaticallyCreated(false);
+    }
+
+    @Service
+    public static class DinaDepartmentService extends DefaultDinaService<Department> {
+
+      public DinaDepartmentService(@NonNull BaseDAO baseDAO, SmartValidator sv) {
+        super(baseDAO, sv);
+      }
+
+      @Override
+      protected void preCreate(Department entity) {
+        entity.setUuid(UUID.randomUUID());
       }
     }
 
