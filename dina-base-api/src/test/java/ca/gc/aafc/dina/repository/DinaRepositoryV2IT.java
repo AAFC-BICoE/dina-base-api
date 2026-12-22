@@ -34,6 +34,7 @@ import com.toedter.spring.hateoas.jsonapi.JsonApiConfiguration;
 import ca.gc.aafc.dina.TestDinaBaseApp;
 import ca.gc.aafc.dina.config.PersonTestConfig;
 import ca.gc.aafc.dina.dto.ApiInfoDto;
+import ca.gc.aafc.dina.dto.DepartmentDto;
 import ca.gc.aafc.dina.dto.JsonApiDto;
 import ca.gc.aafc.dina.dto.PermissionCheckDto;
 import ca.gc.aafc.dina.dto.PersonDTO;
@@ -48,7 +49,7 @@ import ca.gc.aafc.dina.jsonapi.JsonApiBulkDocument;
 import ca.gc.aafc.dina.jsonapi.JsonApiBulkResourceIdentifierDocument;
 import ca.gc.aafc.dina.jsonapi.JsonApiDocument;
 import ca.gc.aafc.dina.jsonapi.JsonApiDocuments;
-import ca.gc.aafc.dina.mapper.PersonMapper;
+import ca.gc.aafc.dina.mapper.DepartmentMapper;
 import ca.gc.aafc.dina.security.auth.AllowAllAuthorizationService;
 import ca.gc.aafc.dina.service.AuditService;
 import ca.gc.aafc.dina.service.DefaultDinaService;
@@ -122,12 +123,15 @@ public class DinaRepositoryV2IT {
 
   @Test
   public void create_resolvesPlaceholdersInGeneratedLink() throws Exception {
-    PersonDTO personDto = PersonDTO.builder().name("placeholder link").build();
-    JsonApiDocument doc = JsonApiDocuments.createJsonApiDocument(null, PersonDTO.TYPE_NAME,
-      JsonAPITestHelper.toAttributeMap(personDto));
+    DepartmentDto departmentDto = DepartmentDto.builder()
+      .name("placeholder link")
+      .location("test location")
+      .build();
+    JsonApiDocument doc = JsonApiDocuments.createJsonApiDocument(null, DepartmentDto.TYPE_NAME,
+      JsonAPITestHelper.toAttributeMap(departmentDto));
 
     var response = mockMvc.perform(
-        post("/placeholder/" + PersonDTO.TYPE_NAME)
+        post("/placeholder/" + DepartmentDto.TYPE_NAME)
           .contentType(JSON_API_VALUE)
           .content(objMapper.writeValueAsString(doc)))
       .andExpect(status().isCreated())
@@ -135,7 +139,7 @@ public class DinaRepositoryV2IT {
 
     String location = response.getResponse().getHeader("Location");
     assertNotNull(location);
-    assertTrue(location.contains("/placeholder/" + PersonDTO.TYPE_NAME + "/"), location);
+    assertTrue(location.contains("/placeholder/" + DepartmentDto.TYPE_NAME + "/"), location);
     assertFalse(location.contains("${"));
   }
 
@@ -680,29 +684,29 @@ public class DinaRepositoryV2IT {
     }
 
     @RestController
-    static class PlaceholderLinkRepository extends DinaRepositoryV2<PersonDTO, Person> {
+    static class PlaceholderLinkRepository extends DinaRepositoryV2<DepartmentDto, Department> {
 
-      PlaceholderLinkRepository(PersonTestConfig.DinaPersonService dinaService,
+      PlaceholderLinkRepository(DinaDepartmentService dinaService,
                                  BuildProperties buildProperties,
                                  Optional<AuditService> auditService,
                                  ObjectMapper objMapper) {
         super(dinaService, new AllowAllAuthorizationService(), auditService,
-          PersonMapper.INSTANCE, PersonDTO.class, Person.class, buildProperties, objMapper);
+          DepartmentMapper.INSTANCE, DepartmentDto.class, Department.class, buildProperties, objMapper);
       }
 
       @Override
-      protected Link generateLinkToResource(PersonDTO dto) {
+      protected Link generateLinkToResource(DepartmentDto dto) {
         return new PlaceholderLink(dto.getUuid());
       }
 
-      @GetMapping("${test.linkPrefix}/" + PersonDTO.TYPE_NAME + "/{id}")
+      @GetMapping("${test.linkPrefix}/" + DepartmentDto.TYPE_NAME + "/{id}")
       ResponseEntity<RepresentationModel<?>> onFindOne(@PathVariable UUID id,
                                                          jakarta.servlet.http.HttpServletRequest req)
           throws ResourceNotFoundException, ResourceGoneException {
         return handleFindOne(id, req);
       }
 
-      @PostMapping("${test.linkPrefix}/" + PersonDTO.TYPE_NAME)
+      @PostMapping("${test.linkPrefix}/" + DepartmentDto.TYPE_NAME)
       ResponseEntity<RepresentationModel<?>> onCreate(@RequestBody JsonApiDocument document) {
         return handleCreate(document, null);
       }
@@ -718,7 +722,7 @@ public class DinaRepositoryV2IT {
 
         @Override
         public String getHref() {
-          return "${test.linkPrefix}/" + PersonDTO.TYPE_NAME + "/" + id;
+          return "${test.linkPrefix}/" + DepartmentDto.TYPE_NAME + "/" + id;
         }
       }
     }
