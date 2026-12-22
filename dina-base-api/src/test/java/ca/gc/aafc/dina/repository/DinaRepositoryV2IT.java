@@ -5,10 +5,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.hateoas.Link;
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.SmartValidator;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,6 +47,9 @@ import ca.gc.aafc.dina.jsonapi.JsonApiBulkDocument;
 import ca.gc.aafc.dina.jsonapi.JsonApiBulkResourceIdentifierDocument;
 import ca.gc.aafc.dina.jsonapi.JsonApiDocument;
 import ca.gc.aafc.dina.jsonapi.JsonApiDocuments;
+import ca.gc.aafc.dina.mapper.PersonMapper;
+import ca.gc.aafc.dina.security.auth.AllowAllAuthorizationService;
+import ca.gc.aafc.dina.service.AuditService;
 import ca.gc.aafc.dina.service.DefaultDinaService;
 import ca.gc.aafc.dina.testsupport.PostgresTestContainerInitializer;
 import ca.gc.aafc.dina.testsupport.factories.TestableEntityFactory;
@@ -64,6 +70,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -72,6 +80,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import jakarta.inject.Inject;
@@ -80,7 +89,7 @@ import lombok.NonNull;
 
 @Transactional
 @SpringBootTest(classes = {TestDinaBaseApp.class, DinaRepositoryV2IT.RepoV2TestConfig.class},
-  properties = "dina.auditing.enabled = true")
+  properties = {"dina.auditing.enabled = true", "test.linkPrefix = /placeholder"})
 @ContextConfiguration(initializers = { PostgresTestContainerInitializer.class })
 @Import(PersonTestConfig.class)
 public class DinaRepositoryV2IT {
@@ -110,6 +119,25 @@ public class DinaRepositoryV2IT {
   @Test
   public void onGetAll_noError() {
     repositoryV2.getAll("");
+  }
+
+  @Test
+  public void create_resolvesPlaceholdersInGeneratedLink() throws Exception {
+    PersonDTO personDto = PersonDTO.builder().name("placeholder link").build();
+    JsonApiDocument doc = JsonApiDocuments.createJsonApiDocument(null, PersonDTO.TYPE_NAME,
+      JsonAPITestHelper.toAttributeMap(personDto));
+
+    var response = mockMvc.perform(
+        post("/placeholder/" + PersonDTO.TYPE_NAME)
+          .contentType(JSON_API_VALUE)
+          .content(objMapper.writeValueAsString(doc)))
+      .andExpect(status().isCreated())
+      .andReturn();
+
+    String location = response.getResponse().getHeader("Location");
+    assertNotNull(location);
+    assertTrue(location.startsWith("/placeholder/" + PersonDTO.TYPE_NAME + "/"));
+    assertFalse(location.contains("${"));
   }
 
   @Test
@@ -649,6 +677,40 @@ public class DinaRepositoryV2IT {
       @Override
       protected void preCreate(Department entity) {
         entity.setUuid(UUID.randomUUID());
+      }
+    }
+
+    @RestController
+    static class PlaceholderLinkRepository extends DinaRepositoryV2<PersonDTO, Person> {
+
+      PlaceholderLinkRepository(PersonTestConfig.DinaPersonService dinaService,
+                                 BuildProperties buildProperties,
+                                 Optional<AuditService> auditService,
+                                 ObjectMapper objMapper) {
+        super(dinaService, new AllowAllAuthorizationService(), auditService,
+          PersonMapper.INSTANCE, PersonDTO.class, Person.class, buildProperties, objMapper);
+      }
+
+      @Override
+      protected Link generateLinkToResource(PersonDTO dto) {
+        try {
+          return linkTo(methodOn(PlaceholderLinkRepository.class)
+            .onFindOne(dto.getUuid(), null)).withSelfRel();
+        } catch (ResourceNotFoundException | ResourceGoneException e) {
+          throw new RuntimeException(e);
+        }
+      }
+
+      @GetMapping("${test.linkPrefix}/" + PersonDTO.TYPE_NAME + "/{id}")
+      ResponseEntity<RepresentationModel<?>> onFindOne(@PathVariable UUID id,
+                                                         jakarta.servlet.http.HttpServletRequest req)
+          throws ResourceNotFoundException, ResourceGoneException {
+        return handleFindOne(id, req);
+      }
+
+      @PostMapping("${test.linkPrefix}/" + PersonDTO.TYPE_NAME)
+      ResponseEntity<RepresentationModel<?>> onCreate(@RequestBody JsonApiDocument document) {
+        return handleCreate(document, null);
       }
     }
 
