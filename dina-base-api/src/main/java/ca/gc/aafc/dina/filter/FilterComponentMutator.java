@@ -77,6 +77,11 @@ public final class FilterComponentMutator {
         .build();
     }
 
+    // If it's a FilterNegation, recursively transform the component it negates
+    if (component instanceof FilterNegation negation) {
+      return new FilterNegation(transformComponent(negation.component(), predicate, mutation));
+    }
+
     // No transformation
     return component;
   }

@@ -43,4 +43,16 @@ public class FilterComponentMutatorsTest {
     assertInstanceOf(FilterGroup.class, transformed.getFilters());
     assertEquals(2, ((FilterGroup)transformed.getFilters()).getComponents().size());
   }
+
+  @Test
+  public void mutate_onNegation_negatedComponentIsTransformed() {
+    QueryComponent transformed = FilterComponentMutator.mutate(
+      QueryComponent.builder()
+        .filters(new FilterNegation(new FilterExpression("name", Ops.LIKE, "a%"))).build(),
+      component -> component instanceof FilterExpression,
+      component -> new FilterExpression("name", Ops.LIKE, "b%")
+    );
+
+    assertEquals(new FilterNegation(new FilterExpression("name", Ops.LIKE, "b%")), transformed.getFilters());
+  }
 }
