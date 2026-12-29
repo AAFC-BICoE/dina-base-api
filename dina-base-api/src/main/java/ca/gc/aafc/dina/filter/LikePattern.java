@@ -48,9 +48,25 @@ record LikePattern(String text, boolean escaped) {
    * Returns the regular expression that is equivalent to this pattern.
    */
   String toRegex() {
+    // '%' and '_' are the wildcards of a LIKE pattern. Every other character must match itself, including the
+    // ones that are special in a regex, like '.', '(' or '+'. Pattern.quote takes care of that by putting a text
+    // between \Q and \E, where a regex reads everything literally.
+    //
+    // A wildcard has to stay outside of \Q and \E, otherwise it would be read literally too. That's why the
+    // pattern is translated one character at a time:
+    //   %                    becomes .*
+    //   _                    becomes .
+    //   any other character  is put between \Q and \E
+    // For example, foo%bar becomes \Qf\E\Qo\E\Qo\E.*\Qb\E\Qa\E\Qr\E
+    //
+    // Putting the whole pattern between \Q and \E, then replacing % with \E.*\Q and _ with \E.\Q, looks simpler.
+    // It's equivalent as long as nothing is escaped, but a replacement can't tell an escaped wildcard from a real
+    // one. The pattern "a\_b" must only match the text a_b, and with a replacement it would match a\xb instead.
+    // Here "literal" is true for the character after an escape character, so "a\_b" becomes \Qa\E\Q_\E\Qb\E
     StringBuilder regex = new StringBuilder();
     boolean literal = false;
-    // code points instead of chars, a character like an emoji is made of 2 chars
+    // code points instead of chars, a character like an emoji is made of 2 chars. Putting each of them between
+    // \Q and \E would split the character, and the pattern would never match it.
     for (int character : text.codePoints().toArray()) {
       if (escaped && !literal && character == ESCAPE_CHARACTER) {
         literal = true;
