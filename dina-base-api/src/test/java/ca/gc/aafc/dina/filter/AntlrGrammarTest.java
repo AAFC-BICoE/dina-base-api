@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import com.querydsl.core.types.Ops;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -302,5 +303,51 @@ public void onComplexFilterTree_structureReturned() {
     queryStr = "fiql=" + fiql;
     queryComponent = QueryStringParser.parse(queryStr);
     assertEquals(fiql, queryComponent.getFiql());
+  }
+
+  @Test
+  public void onNotLike_negationReturned() {
+    FilterNegation notLike = assertInstanceOf(FilterNegation.class,
+      QueryStringParser.parse("filter[name][NOT_LIKE]=%ab%").getFilters());
+    assertEquals(new FilterExpression("name", Ops.LIKE, "%ab%"), notLike.component());
+
+    FilterNegation notILike = assertInstanceOf(FilterNegation.class,
+      QueryStringParser.parse("filter[name][NOT_ILIKE]=%ab%").getFilters());
+    assertEquals(new FilterExpression("name", Ops.LIKE_IC, "%ab%"), notILike.component());
+  }
+
+  @Test
+  public void onQuotedValue_backslashEscapesQuote() {
+    assertEquals(new FilterExpression("name", Ops.LIKE, "\"a\\\"b\""),
+      QueryStringParser.parse("filter[name][LIKE]=\"a\\\"b\"").getFilters());
+    // An escaped backslash doesn't escape the closing quote
+    FilterGroup in = assertInstanceOf(FilterGroup.class,
+      QueryStringParser.parse("filter[name][IN]=\"a\\\\\",\"b\"").getFilters());
+    assertEquals(List.of(
+        new FilterExpression("name", Ops.IN, "\"a\\\\\""),
+        new FilterExpression("name", Ops.IN, "\"b\"")),
+      in.getComponents());
+    // A string that ends with a backslash is still read
+    assertEquals(new FilterExpression("name", Ops.LIKE, "\"a\\\""),
+      QueryStringParser.parse("filter[name][LIKE]=\"a\\\"").getFilters());
+    assertEquals(new FilterExpression("name", Ops.LIKE, "\"a\\\""),
+      QueryStringParser.parse("filter[name][LIKE]=\"a\\\"&sort=name").getFilters());
+  }
+
+  @Test
+  public void onNotLikeInsideGroup_structureReturned() {
+    FilterGroup fg = QueryStringParser.parse(
+      "(filter[name][NOT_ILIKE]=\"%a,b|(c)&d%\"|filter[group][EQ]=aafc)&filter[name][NOT_LIKE]=x%")
+      .getFilterGroup().orElseThrow();
+
+    assertEquals(FilterGroup.Conjunction.AND, fg.getConjunction());
+    FilterGroup orGroup = assertInstanceOf(FilterGroup.class, fg.getComponents().getFirst());
+    assertEquals(FilterGroup.Conjunction.OR, orGroup.getConjunction());
+    assertEquals(List.of(
+        new FilterNegation(new FilterExpression("name", Ops.LIKE_IC, "\"%a,b|(c)&d%\"")),
+        new FilterExpression("group", Ops.EQ, "aafc")),
+      orGroup.getComponents());
+    assertEquals(new FilterNegation(new FilterExpression("name", Ops.LIKE, "x%")),
+      fg.getComponents().getLast());
   }
 }

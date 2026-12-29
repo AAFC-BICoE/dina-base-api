@@ -48,25 +48,26 @@ class AntlrBasedSimpleSearchFilterListener extends SimpleSearchFilterBaseListene
   @Override
   public void exitFilter(SimpleSearchFilterParser.FilterContext ctx) {
 
-    FilterComponent component;
     if (ctx.propertyName() == null) {
       throw new IllegalArgumentException(
           "Invalid filter expression: " + ctx.getText());
     }
 
+    String propertyName = ctx.propertyName().getText();
+    String comparison = extractComparison(ctx);
+
+    FilterComponent component;
     // more than 1 value means a OR
     if (ctx.attributeValue().size() > 1) {
       FilterGroup.FilterGroupBuilder fgBuilder =
         FilterGroup.builder().conjunction(FilterGroup.Conjunction.OR);
 
       for (var filterValue : ctx.attributeValue()) {
-        fgBuilder.component(new FilterExpression(ctx.propertyName().getText(),
-          translateOperator(extractComparison(ctx)), filterValue.getText()));
+        fgBuilder.component(createComponent(propertyName, comparison, filterValue.getText()));
       }
       component = fgBuilder.build();
     } else {
-      component = new FilterExpression(ctx.propertyName().getText(),
-        translateOperator(extractComparison(ctx)), ctx.attributeValue().getFirst().getText());
+      component = createComponent(propertyName, comparison, ctx.attributeValue().getFirst().getText());
     }
     built.put(ctx, component);
   }
@@ -252,6 +253,17 @@ class AntlrBasedSimpleSearchFilterListener extends SimpleSearchFilterBaseListene
     }
 
     return ctx.comparison().getText();
+  }
+
+  /**
+   * Creates the component for a single value. NOT_LIKE and NOT_ILIKE are the negation of LIKE and ILIKE.
+   */
+  private FilterComponent createComponent(String propertyName, String comparison, String value) {
+    return switch (comparison) {
+      case "NOT_LIKE" -> new FilterNegation(new FilterExpression(propertyName, Ops.LIKE, value));
+      case "NOT_ILIKE" -> new FilterNegation(new FilterExpression(propertyName, Ops.LIKE_IC, value));
+      default -> new FilterExpression(propertyName, translateOperator(comparison), value);
+    };
   }
 
   /**
