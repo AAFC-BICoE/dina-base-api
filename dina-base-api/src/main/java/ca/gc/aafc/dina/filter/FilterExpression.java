@@ -14,4 +14,14 @@ import com.querydsl.core.types.Ops;
  * filter component within a filtering system.
  */
 public record FilterExpression(String attribute, Ops operator, String value)
-        implements FilterComponent { }
+        implements FilterComponent {
+
+  /**
+   * Checks if this expression compares the attribute with null, e.g. filter[name][EQ]=null
+   *
+   * @return true if the operator is EQ or NE and the value represents null
+   */
+  public boolean isNullComparison() {
+    return (operator == Ops.EQ || operator == Ops.NE) && DinaFilterArgumentParser.isNull(value);
+  }
+}

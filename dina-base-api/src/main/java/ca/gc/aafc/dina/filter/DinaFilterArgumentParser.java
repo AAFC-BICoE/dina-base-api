@@ -34,7 +34,7 @@ public class DinaFilterArgumentParser {
   @SuppressWarnings({"unchecked", "rawtypes"})
   public <T> T parse(String argument, Class<T> type) {
     // Handle null values before not-null values:
-    if (argument == null || "null".equalsIgnoreCase(argument.trim())) {
+    if (isNull(argument)) {
       return null;
     }
 
@@ -89,6 +89,16 @@ public class DinaFilterArgumentParser {
     } catch (NoSuchMethodException | IllegalAccessException ex) {
       throw new IllegalArgumentException("Cannot parse argument type " + type, ex);
     }
+  }
+
+  /**
+   * Checks if the argument represents a null value.
+   *
+   * @param argument the argument to check
+   * @return true if the argument is null or "null" (case-insensitive)
+   */
+  public static boolean isNull(String argument) {
+    return argument == null || "null".equalsIgnoreCase(argument.trim());
   }
 
   private static Date parseDate(String argument) {
