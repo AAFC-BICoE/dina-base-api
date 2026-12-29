@@ -40,6 +40,8 @@ filter[attribute][operator]=value
 | `LOE` | Less or equal | `filter[score][LOE]=100` |
 | `LIKE` | Pattern match | `filter[name][LIKE]=%John%` |
 | `ILIKE` | Case-insensitive pattern | `filter[email][ILIKE]=%@example.com` |
+| `NOT_LIKE` | Negated pattern match | `filter[name][NOT_LIKE]=%John%` |
+| `NOT_ILIKE` | Negated case-insensitive pattern | `filter[name][NOT_ILIKE]=%john%` |
 | `IN` | In list | `filter[status][IN]=active,pending` |
 
 #### Default Operator
@@ -84,6 +86,29 @@ Use quotes for values with special characters:
 ```
 filter[description][EQ]="Hello, World!"
 ```
+
+#### Patterns
+
+In `LIKE`, `ILIKE`, `NOT_LIKE` and `NOT_ILIKE`, `%` matches any text and `_` matches any character.
+A pattern in quotes can contain special characters, and `\` makes the next character literal:
+
+```
+filter[code][NOT_ILIKE]="%CNC\_12%"  // Doesn't contain the text CNC_12
+filter[size][NOT_ILIKE]="%5\"%"      // Doesn't contain the text 5"
+```
+
+#### Null Values
+
+`EQ` and `NEQ` with the value `null` find the attributes without and with a value:
+
+```
+filter[supplier][EQ]=null
+```
+
+As in SQL, an attribute without a value doesn't match any other filter, including `NEQ`, `NOT_LIKE` and `NOT_ILIKE`.
+Resources that are filtered in memory instead of by the database, like users and groups, do match these three.
+
+Patterns and null values are not supported on the keys of a `jsonb` attribute, which only support `EQ`.
 
 ### FIQL (Feed Item Query Language)
 
