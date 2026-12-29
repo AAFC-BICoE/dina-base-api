@@ -10,6 +10,7 @@ import ca.gc.aafc.dina.BasePostgresItContext;
 import ca.gc.aafc.dina.TestDinaBaseApp;
 import ca.gc.aafc.dina.config.PersonTestConfig;
 import ca.gc.aafc.dina.dto.PersonDTO;
+import ca.gc.aafc.dina.entity.Department;
 import ca.gc.aafc.dina.entity.Person;
 import ca.gc.aafc.dina.exception.UnknownAttributeException;
 import ca.gc.aafc.dina.filter.FilterGroup.Conjunction;
@@ -323,5 +324,81 @@ public class SimpleFilterHandlerV2IT extends BasePostgresItContext {
       List.of(1, 2),
       personDtos.resourceList().stream().map( m -> m.getDto().getRoom()).collect(Collectors.toList())
     );
+  }
+
+  @Test
+  public void searchEmployees_whenNameFilterIsNotLike_filteredEmployeesAreReturned() {
+    persistPersonsWithNames("Alpha", "alpha", "Beta", null);
+
+    assertEquals(List.of("Beta", "alpha"), findNames("filter[name][NOT_LIKE]=%Alp%"));
+    // Like SQL, a null name doesn't match the negation
+    assertEquals(List.of("Beta"), findNames("filter[name][NOT_ILIKE]=%ALP%"));
+    assertEquals(List.of("Alpha", "Beta"),
+      findNames("(filter[name][NOT_ILIKE]=%alp%|filter[name][EQ]=Alpha)"));
+    assertEquals(List.of("alpha"),
+      findNames("filter[name][NOT_LIKE]=B%&filter[name][NOT_LIKE]=A%"));
+  }
+
+  @Test
+  public void searchEmployees_whenPatternIsQuoted_escapedCharactersAreLiteral() {
+    persistPersonsWithNames("CNC_12", "CNC-12", "a\\b", "O'Brien (C++), 70%");
+
+    // In a quoted pattern, \" is a double quote
+    entityManager.persist(Person.builder().uuid(UUID.randomUUID()).name("5\"").group("quote").build());
+    entityManager.persist(Person.builder().uuid(UUID.randomUUID()).name("50").group("quote").build());
+    assertEquals(List.of("50"),
+      findNames("filter[name][NOT_ILIKE]=\"%5\\\"%\"&filter[group][EQ]=quote"));
+    assertEquals(List.of("5\""), findNames("filter[name][IN]=\"5\\\"\",\"x\""));
+    entityManager.createQuery("delete from Person where group = 'quote'").executeUpdate();
+
+    assertEquals(List.of("CNC-12", "CNC_12"), findNames("filter[name][ILIKE]=%cnc_12%"));
+    assertEquals(List.of("CNC_12"), findNames("filter[name][ILIKE]=\"%cnc\\_12%\""));
+    assertEquals(List.of("CNC-12", "O'Brien (C++), 70%", "a\\b"),
+      findNames("filter[name][NOT_ILIKE]=\"%cnc\\_12%\""));
+    assertEquals(List.of("a\\b"), findNames("filter[name][LIKE]=\"%\\\\%\""));
+    assertEquals(List.of("O'Brien (C++), 70%"),
+      findNames("filter[name][LIKE]=\"O'Brien (C++), 70\\%\""));
+
+    assertThrows(IllegalArgumentException.class, () -> findNames("filter[name][LIKE]=\"a\\\""));
+  }
+
+  @Test
+  public void searchEmployees_whenValueIsNullString_filtersOnNull() {
+    Department department = Department.builder().uuid(UUID.randomUUID()).name("dep").location("ottawa").build();
+    entityManager.persist(department);
+    entityManager.persist(Person.builder().uuid(UUID.randomUUID()).name("all").group("g")
+      .nickNames(new String[] {"nick"}).room(1).department(department).build());
+    entityManager.persist(Person.builder().uuid(UUID.randomUUID()).name("none").build());
+
+    for (String attribute : List.of("group", "nickNames", "room", "department", "department.name")) {
+      assertEquals(List.of("none"), findNames("filter[" + attribute + "][EQ]=null"), attribute);
+      assertEquals(List.of("all"), findNames("filter[" + attribute + "][NEQ]=null"), attribute);
+    }
+
+    // The relationship is optional in an OR, also when it's used by several conditions
+    assertEquals(List.of("all", "none"),
+      findNames("(filter[department.name][EQ]=null|filter[department.name][ILIKE]=%dep%)"));
+    assertEquals(List.of("all", "none"), findNames("filter[department.name][EQ]=null,dep"));
+    assertEquals(List.of("all", "none"),
+      findNames("(filter[department.name][EQ]=dep|filter[name][EQ]=none)"));
+    assertEquals(List.of("all"), findNames("filter[department.name][NEQ]=other"));
+
+    // A relationship can only be compared with null
+    assertThrows(UnknownAttributeException.class, () -> findNames("filter[department][EQ]=dep"));
+    assertThrows(UnknownAttributeException.class, () -> findNames("filter[department.unknown][EQ]=null"));
+  }
+
+  private void persistPersonsWithNames(String... names) {
+    for (String name : names) {
+      entityManager.persist(Person.builder().uuid(UUID.randomUUID()).name(name).build());
+    }
+  }
+
+  /**
+   * Returns the sorted names of the persons matching the query string.
+   */
+  private List<String> findNames(String queryString) {
+    return personRepository.getAll(queryString).resourceList().stream()
+      .map(m -> m.getDto().getName()).sorted().toList();
   }
 }

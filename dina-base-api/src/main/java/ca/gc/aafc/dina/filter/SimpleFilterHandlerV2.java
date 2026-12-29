@@ -15,6 +15,10 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -82,6 +86,7 @@ public final class SimpleFilterHandlerV2 {
     switch (fc) {
       case FilterGroup fgrp ->
         predicate = handleConjunction(ctx, root, fgrp.getConjunction(), fgrp.getComponents());
+      case FilterNegation negation -> predicate = handleNegation(ctx, root, negation);
       case FilterExpression fEx -> predicate = buildPredicate(ctx, root, fEx);
       default -> throw new IllegalStateException("Unexpected value: " + fc);
     }
@@ -105,12 +110,20 @@ public final class SimpleFilterHandlerV2 {
     Path<?> path = root;
     boolean attributeFound = false;
     Optional<Attribute<?, ?>> attribute = Optional.empty();
-    for (String pathElement : attributePath) {
+    for (int i = 0; i < attributePath.size(); i++) {
+      String pathElement = attributePath.get(i);
       attribute = findAttribute(
         ctx.metamodel(), List.of(pathElement), path.getJavaType());
 
       if (attribute.isPresent()) {
-        path = path.get(pathElement);
+        boolean isLastElement = i == attributePath.size() - 1;
+        if (!isLastElement && isToOneRelationship(attribute.get()) && path instanceof From<?, ?> from) {
+          // path.get would exclude the entities without the relationship from the whole query, even if they
+          // match a null comparison or another condition of an OR
+          path = leftJoin(from, pathElement);
+        } else {
+          path = path.get(pathElement);
+        }
         if (isBasicAttribute(attribute.get())) {
           attributeFound = true;
           break;
@@ -118,11 +131,14 @@ public final class SimpleFilterHandlerV2 {
       }
     }
 
-    if (!attributeFound) {
+    // A relationship can only be compared with null
+    if (!attributeFound && !(filterExpression.isNullComparison()
+      && attribute.isPresent() && isToOneRelationship(attribute.get()))) {
       throw new UnknownAttributeException(filterExpression.attribute());
     }
 
-    if (filterValue == null) {
+    // A jsonb attribute is excluded since the value is compared with a key inside the document
+    if (filterValue == null || filterExpression.isNullComparison() && !isJsonb(attribute.get())) {
       return generateNullComparisonPredicate(ctx.cb(),
         path, filterExpression.operator());
     } else  if (isJsonb(attribute.get())) {
@@ -142,10 +158,11 @@ public final class SimpleFilterHandlerV2 {
     return switch (operator) {
       case NE -> ctx.cb().not(ctx.cb().equal(path, ctx.parser().apply(value, path.getJavaType())));
       case EQ -> ctx.cb().equal(path, ctx.parser().apply(value, path.getJavaType()));
-      case LIKE -> ctx.cb().like((Path<String>) path, value);
+      case LIKE -> generateLikePredicate(ctx.cb(), (Path<String>) path, LikePattern.of(value));
       // there is no built-in support for case-insensitive like in Hibernate so, we are using
       // lower case. Could have performance impact on very large tables
-      case LIKE_IC -> ctx.cb().like(ctx.cb().lower((Path<String>) path), value.toLowerCase());
+      case LIKE_IC -> generateLikePredicate(ctx.cb(), ctx.cb().lower((Path<String>) path),
+        LikePattern.of(value.toLowerCase()));
       case IN -> generateInPredicate(ctx, path, value);
       case LT, LOE, GT, GOE -> generateComparablePredicate(ctx.cb(), path, operator, ctx.parser().apply(value, path.getJavaType()));
       default -> {
@@ -153,6 +170,12 @@ public final class SimpleFilterHandlerV2 {
         yield null;
       }
     };
+  }
+
+  private static Predicate generateLikePredicate(CriteriaBuilder cb, Expression<String> expression,
+                                                 LikePattern pattern) {
+    return pattern.escaped() ? cb.like(expression, pattern.text(), LikePattern.ESCAPE_CHARACTER) :
+      cb.like(expression, pattern.text());
   }
 
   /**
@@ -304,6 +327,25 @@ public final class SimpleFilterHandlerV2 {
   }
 
   /**
+   * Left joins a relationship to a single entity, or returns the left join if there is already one.
+   */
+  private static From<?, ?> leftJoin(From<?, ?> from, String relationship) {
+    for (Join<?, ?> join : from.getJoins()) {
+      if (join.getJoinType() == JoinType.LEFT && relationship.equals(join.getAttribute().getName())) {
+        return join;
+      }
+    }
+    return from.join(relationship, JoinType.LEFT);
+  }
+
+  /**
+   * Returns true if the given attribute is a relationship to a single entity.
+   */
+  private static boolean isToOneRelationship(@NonNull Attribute<?, ?> attribute) {
+    return attribute.isAssociation() && !attribute.isCollection();
+  }
+
+  /**
    * Check if the attribute contains a JSONB type annotation on either the field
    * or the method.
    * 
@@ -347,6 +389,7 @@ public final class SimpleFilterHandlerV2 {
     for (FilterComponent fc : conjunctionList) {
       Predicate predicate = switch(fc) {
         case FilterGroup fg -> createPredicate(ctx, root, fg);
+        case FilterNegation negation -> handleNegation(ctx, root, negation);
         case FilterExpression fex -> buildPredicate(ctx, root, fex);
         default -> throw new IllegalStateException("Unexpected value: " + fc);
       };
@@ -363,6 +406,14 @@ public final class SimpleFilterHandlerV2 {
       };
     }
     return null;
+  }
+
+  /**
+   * Negates the predicate of a component. As in SQL, a null attribute doesn't match the negation.
+   */
+  private static Predicate handleNegation(PredicateContext ctx, Root<?> root, FilterNegation negation) {
+    Predicate predicate = createPredicate(ctx, root, negation.component());
+    return predicate == null ? null : ctx.cb().not(predicate);
   }
 
   private static Field safeGetDeclaredField(Class<?> clazz, String attributeName) {
