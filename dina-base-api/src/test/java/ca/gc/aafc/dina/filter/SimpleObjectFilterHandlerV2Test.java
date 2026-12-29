@@ -217,4 +217,53 @@ public class SimpleObjectFilterHandlerV2Test {
     assertThrows(UnknownAttributeException.class,
       () -> deps.sort(SimpleObjectFilterHandlerV2.generateComparator(List.of("notname"))));
   }
+
+  @Test
+  public void getRestriction_onFilterWithNotLike_predicateCreated() {
+    assertFalse(testName("filter[name][NOT_LIKE]=%im", "Jim"));
+    assertTrue(testName("filter[name][NOT_LIKE]=%IM", "Jim"));
+    assertFalse(testName("filter[name][NOT_ILIKE]=%IM", "Jim"));
+    assertTrue(testName("filter[name][NOT_ILIKE]=%am", "Jim"));
+
+    assertFalse(testName("(filter[name][NOT_ILIKE]=%im|filter[name][EQ]=Jam)", "Jim"));
+    assertTrue(testName("(filter[name][NOT_ILIKE]=%im|filter[name][EQ]=Jim)", "Jim"));
+    assertFalse(testName("filter[name][EQ]=Jim&filter[name][NOT_ILIKE]=%im", "Jim"));
+  }
+
+  @Test
+  public void getRestriction_onUnderscoreWildcard_matchesExactlyOneCharacter() {
+    assertTrue(testName("filter[name][LIKE]=a_b", "a-b"));
+    assertTrue(testName("filter[name][LIKE]=a_b", "a_b"));
+    assertFalse(testName("filter[name][LIKE]=a_b", "ab"));
+    assertFalse(testName("filter[name][LIKE]=a_b", "a--b"));
+  }
+
+  @Test
+  public void getRestriction_onQuotedPattern_escapedCharactersAreLiteral() {
+    assertTrue(testName("filter[name][LIKE]=%a_b%", "a-b"));
+    assertFalse(testName("filter[name][LIKE]=\"%a\\_b%\"", "a-b"));
+    assertTrue(testName("filter[name][LIKE]=\"%a\\_b%\"", "xa_bx"));
+    assertTrue(testName("filter[name][LIKE]=\"%(a) \\\\ b+%\"", "(a) \\ b+"));
+
+    // an emoji is 1 character made of 2 chars
+    assertTrue(testName("filter[name][LIKE]=\"a\uD83D\uDE00%\"", "a\uD83D\uDE00b"));
+    assertTrue(testName("filter[name][LIKE]=\"a_b\"", "a\uD83D\uDE00b"));
+    assertFalse(testName("filter[name][NOT_LIKE]=\"%\uD83D\uDE00%\"", "a\uD83D\uDE00b"));
+
+    assertThrows(IllegalArgumentException.class, () -> testName("filter[name][LIKE]=\"a\\\"", "a"));
+  }
+
+  @Test
+  public void getRestriction_onNullString_nullComparison() {
+    assertTrue(testName("filter[name][EQ]=null", null));
+    assertFalse(testName("filter[name][EQ]=null", "Jim"));
+    assertFalse(testName("filter[name][NEQ]=null", null));
+    assertTrue(testName("filter[name][NEQ]=null", "Jim"));
+  }
+
+  private static boolean testName(String queryString, String name) {
+    Predicate<DepartmentDto> predicate =
+      SimpleObjectFilterHandlerV2.createPredicate(QueryStringParser.parse(queryString).getFilters());
+    return predicate.test(DepartmentDto.builder().name(name).build());
+  }
 }

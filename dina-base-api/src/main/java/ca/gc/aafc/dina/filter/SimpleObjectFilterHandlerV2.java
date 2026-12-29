@@ -53,6 +53,8 @@ public final class SimpleObjectFilterHandlerV2 {
           predicate = handleAnd(fgrp.getComponents());
         }
       }
+      case FilterNegation negation ->
+        predicate = Predicate.not(createPredicate(negation.component()));
       case FilterExpression fEx ->
         predicate = buildPredicate(fEx);
       default -> throw new IllegalStateException("Unexpected value: " + fc);
@@ -68,7 +70,7 @@ public final class SimpleObjectFilterHandlerV2 {
    */
   private static <T> Predicate<T> buildPredicate(FilterExpression filterExpression) {
     Object filterValue = filterExpression.value();
-    if (filterValue == null) {
+    if (filterValue == null || filterExpression.isNullComparison()) {
       return generateNullComparisonPredicate(filterExpression.attribute(),
         filterExpression.operator());
     } else {
@@ -314,7 +316,8 @@ public final class SimpleObjectFilterHandlerV2 {
    *
    * @param path          the path of the attribute to check
    * @param value         the value to match. Supports '%' as a wildcard for zero or more characters
-   *                      and '_' as a wildcard for exactly one character. Backslash (\) can be used to escape special characters.
+   *                      and '_' as a wildcard for exactly one character. In a value in double quotes,
+   *                      backslash (\) can be used to escape special characters.
    * @param caseSensitive case-sensitive or not
    * @return
    */
@@ -325,15 +328,7 @@ public final class SimpleObjectFilterHandlerV2 {
       return o -> false;
     }
 
-    // ai-generated explanation of why we are using E and Q here
-    // Q and E create literal sections.  This means that everything
-    // between \Q and \E is interpreted literally. The .* and .
-    // must be outside the \Q and \E to be special.  So we can
-    // replace things like "foo%bar" with "foo\E.*\Qbar" so that the
-    // .* is treated as a regex wildcard, not literally.
-    String regexPattern = Pattern.quote(value)
-      .replace("%", "\\E.*\\Q")
-      .replace("_", "\\E.\\Q");
+    String regexPattern = LikePattern.of(value).toRegex();
 
     final Pattern regex = caseSensitive ? Pattern.compile(regexPattern) :
       Pattern.compile(regexPattern, Pattern.CASE_INSENSITIVE);
@@ -356,6 +351,7 @@ public final class SimpleObjectFilterHandlerV2 {
     for (FilterComponent fc : orList) {
       switch(fc) {
         case FilterGroup fg -> predicate = or(predicate, createPredicate(fg));
+        case FilterNegation negation -> predicate = or(predicate, createPredicate(negation));
         case FilterExpression fex -> predicate = or(predicate, buildPredicate(fex));
         default -> throw new IllegalStateException("Unexpected value: " + fc);
       }
@@ -372,6 +368,7 @@ public final class SimpleObjectFilterHandlerV2 {
     for (FilterComponent fc : andList) {
       switch (fc) {
         case FilterGroup fg -> predicate = and(predicate, createPredicate(fg));
+        case FilterNegation negation -> predicate = and(predicate, createPredicate(negation));
         case FilterExpression fex -> predicate = and(predicate, buildPredicate(fex));
         default -> throw new IllegalStateException("Unexpected value: " + fc);
       }
