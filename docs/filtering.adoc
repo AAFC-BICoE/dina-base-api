@@ -4,6 +4,8 @@ image::dina_base_api.drawio.png[]
 
 The main component used to represent a filter expression is the `FilterExpression` class. It consists of an `attribute`, `operator`, and `value` to define the filter condition.
 
+A `FilterNegation` negates a filter component. It is used for the operators `NOT_LIKE` and `NOT_ILIKE`.
+
 A `FilterGroup` is used to group multiple filter components together and combine them using either the "AND" or "OR" conjunctions.
 
 For example, consider the following simple filter:
