@@ -43,7 +43,7 @@ page: PAGE_KW '[' ( 'limit' | 'offset' ) ']' '=' pageValue;
 
 include: INCLUDE_KW '=' propertyName ( ',' propertyName )*;
 
-comparison: 'EQ' | 'NEQ' | 'GT' | 'GOE' | 'LT' | 'LOE' | 'LIKE' | 'ILIKE' | 'IN';
+comparison: 'EQ' | 'NEQ' | 'GT' | 'GOE' | 'LT' | 'LOE' | 'LIKE' | 'ILIKE' | 'NOT_LIKE' | 'NOT_ILIKE' | 'IN';
 
 propertyName: PROPERTY_REFERENCE;
 type: PROPERTY_REFERENCE (DASH PROPERTY_REFERENCE)*;
@@ -79,7 +79,8 @@ PAGE_KW: 'page';
 INCLUDE_KW: 'include';
 
 // lexer rules in order
-QUOTED_STRING: '"' (~["])* '"';
+// \" is a double quote inside the string. The second alternative is for a string that ends with a backslash.
+QUOTED_STRING: '"' (~["\\] | '\\' .)* '"' | '"' (~["])* '"';
 PROPERTY_REFERENCE
   : [a-zA-Z_][a-zA-Z0-9_.]*
   ;
