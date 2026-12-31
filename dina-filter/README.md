@@ -40,6 +40,8 @@ filter[attribute][operator]=value
 | `LOE` | Less or equal | `filter[score][LOE]=100` |
 | `LIKE` | Pattern match | `filter[name][LIKE]=%John%` |
 | `ILIKE` | Case-insensitive pattern | `filter[email][ILIKE]=%@example.com` |
+| `NOT_LIKE` | Negated pattern match | `filter[name][NOT_LIKE]=%John%` |
+| `NOT_ILIKE` | Negated case-insensitive pattern | `filter[name][NOT_ILIKE]=%john%` |
 | `IN` | In list | `filter[status][IN]=active,pending` |
 
 #### Default Operator
