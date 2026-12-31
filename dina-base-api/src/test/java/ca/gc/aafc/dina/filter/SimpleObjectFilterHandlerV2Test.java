@@ -138,6 +138,19 @@ public class SimpleObjectFilterHandlerV2Test {
   }
 
   @Test
+  public void getRestriction_onFilterWithNotLike_predicateCreated() {
+    DepartmentDto dep = DepartmentDto.builder().name("Jim").build();
+
+    Predicate<DepartmentDto> p = SimpleObjectFilterHandlerV2.createPredicate(
+      QueryStringParser.parse("filter[name][NOT_LIKE]=%IM").getFilters());
+    assertTrue(p.test(dep));
+
+    p = SimpleObjectFilterHandlerV2.createPredicate(
+      QueryStringParser.parse("filter[name][NOT_ILIKE]=%IM").getFilters());
+    assertFalse(p.test(dep));
+  }
+
+  @Test
   public void getRestriction_onFilterOnNestedList_predicateCreated() {
 
     String content = "filter[aliases.name][EQ]=alf";

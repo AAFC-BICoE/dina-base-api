@@ -184,6 +184,23 @@ public class SimpleFilterHandlerV2IT extends BasePostgresItContext {
   }
 
   @Test
+  public void searchEmployees_whenNameFilterIsNotLike_filteredEmployeesAreReturned() {
+    for (String name : List.of("Alpha", "alpha", "Beta")) {
+      entityManager.persist(Person.builder().uuid(UUID.randomUUID()).name(name).build());
+    }
+    // Like SQL, a null name doesn't match the negation
+    entityManager.persist(Person.builder().uuid(UUID.randomUUID()).build());
+
+    var personDtos = this.personRepository.getAll("filter[name][NOT_LIKE]=%Alp%");
+    assertEquals(List.of("Beta", "alpha"),
+      personDtos.resourceList().stream().map(m -> m.getDto().getName()).sorted().toList());
+
+    personDtos = this.personRepository.getAll("filter[name][NOT_ILIKE]=%ALP%");
+    assertEquals(List.of("Beta"),
+      personDtos.resourceList().stream().map(m -> m.getDto().getName()).toList());
+  }
+
+  @Test
   public void getRestriction_EqualsNull_FiltersOnEqualsNull() {
     Person hasCreatedBy = Person.builder().uuid(UUID.randomUUID()).name(
       TestableEntityFactory.generateRandomNameLettersOnly(7)).createdBy("Created By").build();
