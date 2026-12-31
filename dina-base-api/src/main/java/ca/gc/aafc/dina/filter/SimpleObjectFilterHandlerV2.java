@@ -4,8 +4,6 @@ import org.apache.commons.beanutils.PropertyUtils;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
-import com.querydsl.core.types.Ops;
-
 import ca.gc.aafc.dina.exception.UnknownAttributeException;
 
 import java.lang.reflect.InvocationTargetException;

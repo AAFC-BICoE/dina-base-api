@@ -1,7 +1,5 @@
 package ca.gc.aafc.dina.filter;
 
-import com.querydsl.core.types.Ops;
-
 /**
  * Represents a filter expression used for filtering data.
  * 

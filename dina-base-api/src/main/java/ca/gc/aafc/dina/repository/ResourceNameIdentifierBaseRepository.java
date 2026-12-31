@@ -6,13 +6,12 @@ import java.util.Map;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 
-import com.querydsl.core.types.Ops;
-
 import ca.gc.aafc.dina.dto.ResourceNameIdentifierRequestDto;
 import ca.gc.aafc.dina.entity.DinaEntity;
 import ca.gc.aafc.dina.filter.FilterComponent;
 import ca.gc.aafc.dina.filter.FilterExpression;
 import ca.gc.aafc.dina.filter.FilterGroup;
+import ca.gc.aafc.dina.filter.Ops;
 import ca.gc.aafc.dina.filter.QueryComponent;
 import ca.gc.aafc.dina.filter.QueryStringParser;
 import ca.gc.aafc.dina.security.auth.GroupAuth;
