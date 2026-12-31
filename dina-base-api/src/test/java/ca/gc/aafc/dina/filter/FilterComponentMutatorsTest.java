@@ -4,8 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.function.Predicate;
 
-import com.querydsl.core.types.Ops;
-
 import ca.gc.aafc.dina.filter.FilterComponentMutator.FilterComponentMutation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -3,7 +3,6 @@ package ca.gc.aafc.dina.filter;
 import ca.gc.aafc.dina.exception.UnknownAttributeException;
 import ca.gc.aafc.dina.jpa.JsonbKeyValuePredicate;
 import tools.jackson.core.JacksonException;
-import com.querydsl.core.types.Ops;
 
 import java.lang.reflect.AccessibleObject;
 import java.util.Set;

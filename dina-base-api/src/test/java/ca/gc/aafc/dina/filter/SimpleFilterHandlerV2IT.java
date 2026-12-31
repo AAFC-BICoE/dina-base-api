@@ -4,8 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import com.querydsl.core.types.Ops;
-
 import ca.gc.aafc.dina.BasePostgresItContext;
 import ca.gc.aafc.dina.TestDinaBaseApp;
 import ca.gc.aafc.dina.config.PersonTestConfig;

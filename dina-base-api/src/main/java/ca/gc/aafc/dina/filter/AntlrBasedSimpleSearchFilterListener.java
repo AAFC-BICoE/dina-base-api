@@ -9,8 +9,6 @@ import org.antlr.v4.runtime.tree.ParseTreeProperty;
 
 import lombok.Getter;
 
-import com.querydsl.core.types.Ops;
-
 import ca.gc.aafc.dina.filter.simple.SimpleSearchFilterBaseListener;
 import ca.gc.aafc.dina.filter.simple.SimpleSearchFilterParser;
 
