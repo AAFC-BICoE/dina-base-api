@@ -6,6 +6,7 @@ import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.dialect.Dialect;
 import com.networknt.schema.dialect.Dialects;
+import com.networknt.schema.keyword.AnnotationKeyword;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.HttpMethod;
 import tools.jackson.core.JacksonException;
@@ -15,6 +16,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.LinkedHashSet;
@@ -113,6 +115,7 @@ public final class OpenAPI3Assertions {
 
     Dialect dialect = Dialect.builder(Dialects.getOpenApi30())
       .keyword(RestrictiveFieldValidator.keyword(options))
+      .unknownKeywordFactory((keyword, ctx) -> new AnnotationKeyword(keyword))
       .build();
     // fetching is required to resolve file and remote references
     SchemaRegistry registry = SchemaRegistry.withDefaultDialect(dialect,
@@ -181,9 +184,9 @@ public final class OpenAPI3Assertions {
   }
 
   private static JsonNode readSpecs(String location) {
-    try (InputStream is = new URL(location).openStream()) {
+    try (InputStream is = new URI(location).toURL().openStream()) {
       return YAML_MAPPER.readTree(is);
-    } catch (IOException | JacksonException ex) {
+    } catch (IOException | JacksonException | URISyntaxException ex) {
       fail("Failed to parse the provided schema", ex);
     }
     return null;

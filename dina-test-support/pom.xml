@@ -18,7 +18,7 @@
   <url>https://github.com/AAFC-BICoE/dina-base-api</url>
 
   <properties>
-    <json-schema-validator.version>3.0.8</json-schema-validator.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <rest-assured.version>6.3.0</rest-assured.version>
   </properties>
 
