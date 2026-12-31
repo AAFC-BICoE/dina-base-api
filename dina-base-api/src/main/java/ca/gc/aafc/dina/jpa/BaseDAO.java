@@ -13,6 +13,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.apache.commons.lang3.reflect.MethodUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.hibernate.KeyType;
 import org.hibernate.Session;
 import org.hibernate.SimpleNaturalIdLoadAccess;
 import org.hibernate.annotations.NaturalId;
@@ -236,8 +237,7 @@ public class BaseDAO {
    * @return
    */
   public <T> T findOneByNaturalId(Object id, Class<T> entityClass) {
-    Session session = entityManager.unwrap(Session.class);
-    return session.bySimpleNaturalId(entityClass).load(id);
+    return entityManager.find(entityClass, id, KeyType.NATURAL);
   }
 
   /**
@@ -400,7 +400,7 @@ public class BaseDAO {
     if (naturalId == null) {
       return null;
     }
-
+    // requires Hibernate 8 getReference(Class<T>, Object, KeyType)
     SimpleNaturalIdLoadAccess<T> loadAccess = entityManager.unwrap(Session.class)
         .bySimpleNaturalId(entityClass);
     return loadAccess.getReference(naturalId);
