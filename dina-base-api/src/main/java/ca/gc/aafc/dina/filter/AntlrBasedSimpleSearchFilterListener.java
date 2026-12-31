@@ -293,6 +293,8 @@ class AntlrBasedSimpleSearchFilterListener extends SimpleSearchFilterBaseListene
       case "GOE" -> Ops.GOE;
       case "LIKE" -> Ops.LIKE;
       case "ILIKE" -> Ops.LIKE_IC;
+      case "NOT_LIKE" -> Ops.NOT_LIKE;
+      case "NOT_ILIKE" -> Ops.NOT_LIKE_IC;
       case "IN" -> Ops.IN;
       default -> null;
     };

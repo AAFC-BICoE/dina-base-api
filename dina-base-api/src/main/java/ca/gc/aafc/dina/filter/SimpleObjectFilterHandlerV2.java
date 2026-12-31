@@ -279,6 +279,8 @@ public final class SimpleObjectFilterHandlerV2 {
       case IN -> createInPredicate(path, value);
       case LIKE -> createLikePredicate(path, value, true);
       case LIKE_IC -> createLikePredicate(path, value, false);
+      case NOT_LIKE -> Predicate.not(createLikePredicate(path, value, true));
+      case NOT_LIKE_IC -> Predicate.not(createLikePredicate(path, value, false));
       default -> o -> false;
     };
   }

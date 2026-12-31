@@ -147,6 +147,8 @@ public final class SimpleFilterHandlerV2 {
       case LIKE_IC -> ctx.cb().like(ctx.cb().lower((Path<String>) path), value.toLowerCase());
       case IN -> generateInPredicate(ctx, path, value);
       case LT, LOE, GT, GOE -> generateComparablePredicate(ctx.cb(), path, operator, ctx.parser().apply(value, path.getJavaType()));
+      case NOT_LIKE -> ctx.cb().not(generatePredicate(ctx, path, Ops.LIKE, value));
+      case NOT_LIKE_IC -> ctx.cb().not(generatePredicate(ctx, path, Ops.LIKE_IC, value));
       default -> {
         log.warn("Unhandled operator: {}", operator);
         yield null;

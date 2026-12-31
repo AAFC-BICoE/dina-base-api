@@ -43,7 +43,7 @@ page: PAGE_KW '[' ( 'limit' | 'offset' ) ']' '=' pageValue;
 
 include: INCLUDE_KW '=' propertyName ( ',' propertyName )*;
 
-comparison: 'EQ' | 'NEQ' | 'GT' | 'GOE' | 'LT' | 'LOE' | 'LIKE' | 'ILIKE' | 'IN';
+comparison: 'EQ' | 'NEQ' | 'GT' | 'GOE' | 'LT' | 'LOE' | 'LIKE' | 'ILIKE' | 'NOT_LIKE' | 'NOT_ILIKE' | 'IN';
 
 propertyName: PROPERTY_REFERENCE;
 type: PROPERTY_REFERENCE (DASH PROPERTY_REFERENCE)*;

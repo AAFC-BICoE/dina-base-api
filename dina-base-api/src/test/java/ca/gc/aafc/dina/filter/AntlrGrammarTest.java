@@ -146,6 +146,14 @@ public class AntlrGrammarTest {
   }
 
   @Test
+  public void onNotLike_operatorReturned() {
+    assertEquals(new FilterExpression("name", Ops.NOT_LIKE, "%ab%"),
+      QueryStringParser.parse("filter[name][NOT_LIKE]=%ab%").getFilters());
+    assertEquals(new FilterExpression("name", Ops.NOT_LIKE_IC, "%ab%"),
+      QueryStringParser.parse("filter[name][NOT_ILIKE]=%ab%").getFilters());
+  }
+
+  @Test
   public void onFiql_fiqlStringReturned() {
     String fiql = "updated=lt=2005-01-01T00:00:00Z,updated=lt=2005-01-03T00:00:00Z";
     String sort = "sort=title";
